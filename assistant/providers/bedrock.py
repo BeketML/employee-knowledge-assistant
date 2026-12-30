@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import boto3
@@ -14,6 +15,17 @@ from assistant.providers.base import Embedding, Message, ProviderError, Tool, To
 def create_client(service: str, region: str) -> Any:  # noqa: ANN401 (boto3 clients have no static type)
     config = Config(connect_timeout=5, read_timeout=60, retries={"mode": "standard", "max_attempts": 3})
     return boto3.client(service, region_name=region, config=config)
+
+
+@contextmanager
+def provider_errors() -> Iterator[None]:
+    """Turn an AWS error into a ProviderError, which has only the error code."""
+    try:
+        yield
+    except ClientError as error:
+        raise ProviderError(error.response["Error"]["Code"]) from error
+    except BotoCoreError as error:
+        raise ProviderError(type(error).__name__) from error
 
 
 def to_bedrock_message(message: Message) -> dict[str, Any]:
@@ -58,7 +70,7 @@ class BedrockChatModel:
     def stream(
         self, system: str, messages: list[Message], tools: list[Tool]
     ) -> Iterator[str | ToolCall | Usage]:
-        try:
+        with provider_errors():
             response = self._client.converse_stream(
                 modelId=self.model_id,
                 system=[{"text": system}],
@@ -67,10 +79,6 @@ class BedrockChatModel:
                 inferenceConfig={"maxTokens": self._max_output_tokens},
             )
             yield from self._read(response["stream"])
-        except ClientError as error:
-            raise ProviderError(error.response["Error"]["Code"]) from error
-        except BotoCoreError as error:
-            raise ProviderError(type(error).__name__) from error
 
     def _read(self, events: Any) -> Iterator[str | ToolCall | Usage]:  # noqa: ANN401
         tool_use: dict[str, str] | None = None
@@ -99,7 +107,7 @@ class BedrockEmbedder:
         self._client = client
 
     def embed(self, text: str) -> Embedding:
-        try:
+        with provider_errors():
             response = self._client.invoke_model(
                 modelId=self.model_id,
                 contentType="application/json",
@@ -107,8 +115,4 @@ class BedrockEmbedder:
                 body=json.dumps({"inputText": text, "dimensions": 1024, "normalize": True}),
             )
             result = json.loads(response["body"].read())
-        except ClientError as error:
-            raise ProviderError(error.response["Error"]["Code"]) from error
-        except BotoCoreError as error:
-            raise ProviderError(type(error).__name__) from error
         return Embedding(result["embedding"], result["inputTextTokenCount"])
