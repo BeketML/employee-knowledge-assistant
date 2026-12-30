@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from assistant.filters import EMPLOYEE, PUBLIC, DocumentMetadata, Filters
+from assistant.search.base import Passage
+from assistant.search.filters import EMPLOYEE, PUBLIC, DocumentMetadata, Filters
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -36,17 +37,6 @@ class NewChunk:
     section: str
     text: str
     vector: list[float]
-
-
-@dataclass(frozen=True)
-class Passage:
-    chunk_id: int | str
-    path: str
-    title: str
-    section: str
-    language: str
-    text: str
-    score: float
 
 
 class VectorStore:

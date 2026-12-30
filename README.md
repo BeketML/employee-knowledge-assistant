@@ -93,8 +93,8 @@ Without Docker, with Python 3.12:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m assistant.ingest
-uvicorn --factory assistant.api:create_app --port 8080
+python -m assistant.ingestion.run
+uvicorn --factory assistant.api.app:create_app --port 8080
 ```
 
 The offline provider has no language model. It compares words and returns the best passage as it is. Use it to see the flow, not the quality of the answers.
@@ -156,7 +156,7 @@ A file `<name>.md.metadata.json` next to a document sets who can read it and whi
 | `TRUST_CALLER_ROLE` | `false` | Accept `role` from the caller |
 | `API_TOKEN` | | If set, `/chat` and `/invocations` need `Authorization: Bearer <token>` |
 
-All settings: [`assistant/config.py`](assistant/config.py) and [`.env.example`](.env.example). To use your own documents, put markdown files into `handbook/<language>/` and run the ingestion. Each file needs a `# Title` and `## Sections`.
+All settings: [`assistant/core/config.py`](assistant/core/config.py) and [`.env.example`](.env.example). To use your own documents, put markdown files into `handbook/<language>/` and run the ingestion. Each file needs a `# Title` and `## Sections`.
 
 ## Evaluation
 

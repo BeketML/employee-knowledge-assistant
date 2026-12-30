@@ -5,11 +5,10 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from assistant.filters import EMPLOYEE, Filters
-from assistant.language import detect_language
+from assistant.core.language import detect_language
 from assistant.providers.base import ProviderError
-from assistant.retrieval import SearchResult
-from assistant.store import Passage
+from assistant.search.base import Passage, SearchResult
+from assistant.search.filters import EMPLOYEE, Filters
 
 logger = logging.getLogger(__name__)
 SOURCE_URI = "x-amz-bedrock-kb-source-uri"

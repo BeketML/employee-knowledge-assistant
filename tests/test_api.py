@@ -5,14 +5,14 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from assistant.agent import Agent
-from assistant.api import create_app
-from assistant.config import Settings
-from assistant.logs import JsonFormatter
+from assistant.agent.loop import Agent
+from assistant.api.app import create_app
+from assistant.core.config import Settings
+from assistant.core.logs import JsonFormatter
 from assistant.providers.base import ProviderError
 from assistant.providers.fake import FakeChatModel, FakeEmbedder
-from assistant.retrieval import Retriever
-from assistant.store import NewChunk, VectorStore
+from assistant.search.local import Retriever
+from assistant.search.vector_store import NewChunk, VectorStore
 
 QUESTION = "How many days of paid leave do I get?"
 TEXT = "Employees get 26 days of paid leave."
@@ -136,7 +136,7 @@ def test_answer_is_complete_when_the_history_cannot_be_saved(make_client, monkey
     def fail(*args):
         raise OSError("no connection")
 
-    monkeypatch.setattr("assistant.sessions.SessionStore.add_turn", fail)
+    monkeypatch.setattr("assistant.history.memory.MemorySessionStore.add_turn", fail)
 
     events = read_events(make_client().post("/chat", json={"message": QUESTION}))
 

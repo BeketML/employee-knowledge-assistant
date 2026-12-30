@@ -25,4 +25,4 @@ jobs:
       - run: ruff format --check .
       - run: pytest
       - name: Offline ingestion and evaluation
-        run: python -m assistant.ingest && python -m evaluation.run
+        run: python -m assistant.ingestion.run && python -m evaluation.run

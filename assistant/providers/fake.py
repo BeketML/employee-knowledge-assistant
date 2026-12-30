@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterator
 from zlib import crc32
 
-from assistant.language import NO_ANSWER, detect_language
+from assistant.core.language import NO_ANSWER, detect_language
 from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
 
 DIMENSIONS = 4096

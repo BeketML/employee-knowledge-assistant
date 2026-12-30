@@ -1,29 +1,19 @@
 """The agent loop: the model answers, or asks for a search and continues with the result."""
 
 import json
-import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
 
-from assistant.filters import Filters, Role
-from assistant.language import NO_ANSWER, detect_language
-from assistant.prompts import SEARCH_TOOL, SYSTEM_PROMPT
+from assistant.agent.citations import Source, cited_sources, number_passage
+from assistant.agent.prompts import SYSTEM_PROMPT
+from assistant.agent.tools import SEARCH_TOOL, build_filters
+from assistant.core.language import NO_ANSWER, detect_language
 from assistant.providers.base import ChatModel, Message, ToolCall, ToolResult, Usage
-from assistant.retrieval import Searcher
-from assistant.store import Passage
+from assistant.search.base import Passage, Searcher
+from assistant.search.filters import Role
 
-CITATION = re.compile(r"\s*\[(\d+(?:\s*,\s*\d+)*)\]")
 MAX_QUERY_CHARS = 500
-
-
-@dataclass(frozen=True)
-class Source:
-    number: int
-    title: str
-    section: str
-    path: str
 
 
 @dataclass
@@ -93,41 +83,3 @@ class Agent:
             answer.embedding_tokens += found.embedding_tokens
             result = {"passages": [number_passage(passage, passages) for passage in found.passages]}
         return ToolResult(call.id, json.dumps(result, ensure_ascii=False))
-
-
-def build_filters(arguments: dict[str, Any], role: Role) -> Filters:
-    """Take the years from the model, but never the role: the model must not choose the access."""
-    years = [
-        year
-        for year in (arguments.get("year_start"), arguments.get("year_end"))
-        if isinstance(year, int) and 1900 <= year <= 2100
-    ]
-    return Filters(role, min(years), max(years)) if years else Filters(role)
-
-
-def number_passage(passage: Passage, passages: list[Passage]) -> dict[str, str | int]:
-    """Give the passage a number. A passage that was found before keeps its number."""
-    chunk_ids = [known.chunk_id for known in passages]
-    if passage.chunk_id not in chunk_ids:
-        passages.append(passage)
-        chunk_ids.append(passage.chunk_id)
-    return {
-        "number": chunk_ids.index(passage.chunk_id) + 1,
-        "document": passage.title,
-        "section": passage.section,
-        "text": passage.text,
-    }
-
-
-def cited_sources(text: str, passages: list[Passage]) -> list[Source]:
-    """Return only the passages that the answer cites. A number that was invented is ignored."""
-    numbers = {int(number) for group in CITATION.findall(text) for number in group.split(",")}
-    return [
-        Source(number, passage.title, passage.section, passage.path)
-        for number, passage in enumerate(passages, start=1)
-        if number in numbers
-    ]
-
-
-def remove_citations(text: str) -> str:
-    return CITATION.sub("", text)

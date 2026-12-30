@@ -2,12 +2,13 @@ import json
 
 import pytest
 
-from assistant.agent import Agent, build_filters
-from assistant.filters import DocumentMetadata, Filters
-from assistant.ingest import read_metadata
+from assistant.agent.loop import Agent
+from assistant.agent.tools import build_filters
+from assistant.ingestion.run import read_metadata
 from assistant.providers.base import ToolCall
-from assistant.retrieval import Retriever
-from assistant.store import NewChunk, VectorStore
+from assistant.search.filters import DocumentMetadata, Filters
+from assistant.search.local import Retriever
+from assistant.search.vector_store import NewChunk, VectorStore
 from tests.conftest import MapEmbedder, ScriptedModel
 
 VECTOR = [1, 0, 0]

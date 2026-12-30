@@ -1,9 +1,9 @@
 import json
 
-from assistant.agent import Agent, Answer
-from assistant.language import NO_ANSWER
+from assistant.agent.loop import Agent, Answer
+from assistant.core.language import NO_ANSWER
 from assistant.providers.base import Message, ToolCall, Usage
-from assistant.retrieval import Retriever
+from assistant.search.local import Retriever
 from tests.conftest import MapEmbedder, ScriptedModel
 
 VECTORS = {"dogs": [1, 0, 0], "обед": [0, 1, 0], "salary": [0, 0, 1]}

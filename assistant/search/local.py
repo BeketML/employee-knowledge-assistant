@@ -1,28 +1,10 @@
-"""Search in the language of the query first, then in all languages."""
+"""Search in the local index: in the language of the query first, then in all languages."""
 
-from dataclasses import dataclass
-from typing import Protocol
-
-from assistant.filters import EMPLOYEE, Filters
-from assistant.language import detect_language
+from assistant.core.language import detect_language
 from assistant.providers.base import Embedder
-from assistant.store import Passage, VectorStore
-
-
-@dataclass(frozen=True)
-class SearchResult:
-    passages: list[Passage]
-    embedding_tokens: int
-
-
-class Searcher(Protocol):
-    """What the agent needs from a search. The local index and the knowledge base implement it."""
-
-    model_id: str
-
-    def is_ready(self) -> bool: ...
-
-    def search(self, query: str, filters: Filters = EMPLOYEE) -> SearchResult: ...
+from assistant.search.base import SearchResult
+from assistant.search.filters import EMPLOYEE, Filters
+from assistant.search.vector_store import VectorStore
 
 
 class Retriever:

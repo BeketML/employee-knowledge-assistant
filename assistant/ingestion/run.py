@@ -1,4 +1,4 @@
-"""Read the handbook into the vector store: python -m assistant.ingest"""
+"""Read the handbook into the vector store: python -m assistant.ingestion.run"""
 
 import hashlib
 import json
@@ -6,15 +6,15 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from assistant.chunking import parse_markdown, split_text
-from assistant.config import Settings
+from assistant.core.config import Settings
+from assistant.core.logs import configure_logging
 from assistant.factory import build_providers
-from assistant.filters import PUBLIC, DocumentMetadata
-from assistant.logs import configure_logging
+from assistant.ingestion.chunking import parse_markdown, split_text
 from assistant.providers.base import Embedder
-from assistant.store import NewChunk, VectorStore
+from assistant.search.filters import PUBLIC, DocumentMetadata
+from assistant.search.vector_store import NewChunk, VectorStore
 
-logger = logging.getLogger("assistant.ingest")  # __name__ is "__main__" with python -m
+logger = logging.getLogger("assistant.ingestion.run")  # __name__ is "__main__" with python -m
 
 
 @dataclass

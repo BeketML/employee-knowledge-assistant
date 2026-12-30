@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from assistant.pricing import Price, cost_usd, load_prices
+from assistant.core.pricing import Price, cost_usd, load_prices
 
 PRICES = {"chat": Price(3.0, 15.0), "embeddings": Price(0.5)}
 

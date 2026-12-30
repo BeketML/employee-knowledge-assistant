@@ -1,6 +1,6 @@
 import pytest
 
-from assistant.chunking import Section, parse_markdown, split_text
+from assistant.ingestion.chunking import Section, parse_markdown, split_text
 
 
 def test_title_and_sections():

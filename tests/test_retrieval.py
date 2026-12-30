@@ -1,7 +1,7 @@
 import pytest
 
-from assistant.language import detect_language
-from assistant.retrieval import Retriever
+from assistant.core.language import detect_language
+from assistant.search.local import Retriever
 from tests.conftest import MapEmbedder
 
 

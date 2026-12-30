@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from assistant.chunking import parse_markdown
-from assistant.ingest import ingest, main
+from assistant.ingestion.chunking import parse_markdown
+from assistant.ingestion.run import ingest, main
 from assistant.providers.fake import FakeEmbedder
-from assistant.store import VectorStore
+from assistant.search.vector_store import VectorStore
 
 ROOT = Path(__file__).parent.parent
 

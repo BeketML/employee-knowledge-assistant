@@ -1,9 +1,9 @@
 import pytest
 from botocore.exceptions import ClientError
 
-from assistant.filters import Filters
-from assistant.knowledge_base import KnowledgeBaseRetriever, build_filter
 from assistant.providers.base import ProviderError
+from assistant.search.filters import Filters
+from assistant.search.knowledge_base import KnowledgeBaseRetriever, build_filter
 
 ERROR = ClientError({"Error": {"Code": "ThrottlingException", "Message": "secret"}}, "Retrieve")
 

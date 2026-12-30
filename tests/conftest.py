@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import pytest
 
 from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
-from assistant.store import NewChunk, VectorStore
+from assistant.search.vector_store import NewChunk, VectorStore
 
 
 class ScriptedModel:

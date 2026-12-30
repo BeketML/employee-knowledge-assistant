@@ -15,13 +15,13 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, StringConstraints
 
-from assistant.agent import Agent, Answer
-from assistant.config import Settings
+from assistant.agent.loop import Agent, Answer
+from assistant.core.config import Settings
+from assistant.core.logs import configure_logging
+from assistant.core.pricing import Price, cost_usd, load_prices
 from assistant.factory import build_agent, build_sessions
-from assistant.filters import Role
-from assistant.logs import configure_logging
-from assistant.pricing import Price, cost_usd, load_prices
-from assistant.sessions import DynamoSessionStore, SessionStore
+from assistant.history.base import SessionStore
+from assistant.search.filters import Role
 
 logger = logging.getLogger(__name__)
 PAGE = Path(__file__).parent / "static" / "index.html"
@@ -42,7 +42,7 @@ def sse(event: str, data: dict[str, Any]) -> str:
 
 def stream_answer(
     agent: Agent,
-    sessions: SessionStore | DynamoSessionStore,
+    sessions: SessionStore,
     prices: dict[str, Price],
     request: ChatRequest,
 ) -> Iterator[str]:
@@ -127,7 +127,7 @@ def create_app(settings: Settings | None = None, agent: Agent | None = None) -> 
     @app.get("/health")
     def health() -> dict[str, str]:
         if not agent.retriever.is_ready():
-            raise HTTPException(503, "The index is empty. Run: python -m assistant.ingest")
+            raise HTTPException(503, "The index is empty. Run: python -m assistant.ingestion.run")
         return {"status": "ok"}
 
     # /invocations and /ping are the container contract of Amazon Bedrock AgentCore Runtime.

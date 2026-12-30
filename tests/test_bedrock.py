@@ -4,7 +4,7 @@ import json
 import pytest
 from botocore.exceptions import ClientError
 
-from assistant.prompts import SEARCH_TOOL
+from assistant.agent.tools import SEARCH_TOOL
 from assistant.providers.base import Message, ProviderError, ToolCall, ToolResult, Usage
 from assistant.providers.bedrock import BedrockChatModel, BedrockEmbedder, parse_arguments, to_bedrock_message
 
