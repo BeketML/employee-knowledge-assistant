@@ -1,4 +1,5 @@
 import json
+import logging
 from uuid import uuid4
 
 import pytest
@@ -95,6 +96,48 @@ def test_history_of_a_manager_is_hidden_from_employees(make_client):
         client.post("/chat", json={**body, "role": role})
 
     assert model.message_counts == [1, 1, 3]
+
+
+@pytest.fixture
+def log(monkeypatch):
+    """The events of the chat as (name, fields). The project logger does not propagate, so caplog is empty."""
+    entries = []
+
+    class ListHandler(logging.Handler):
+        def emit(self, record):
+            entries.append((record.getMessage(), record.fields))
+
+    logger = logging.getLogger("assistant.api")
+    monkeypatch.setattr(logger, "handlers", [ListHandler()])
+    return entries
+
+
+def test_answered_question_has_one_final_log_event(make_client, log):
+    response = make_client().post("/chat", json={"message": QUESTION})
+
+    assert [name for name, _ in log] == ["chat_received", "chat_answered"]
+    fields = log[-1][1]
+    assert fields["request_id"] == dict(read_events(response))["done"]["request_id"]
+    assert (fields["role"], fields["error_code"], fields["searches"]) == ("employee", None, 1)
+    assert fields["duration_ms"] >= 0
+
+
+def test_failed_question_has_one_final_log_event(make_client, log):
+    make_client(BrokenModel()).post("/chat", json={"message": QUESTION})
+
+    assert [name for name, _ in log] == ["chat_received", "chat_failed"]
+    assert (log[-1][1]["role"], log[-1][1]["error_code"]) == ("employee", "ThrottlingException")
+    assert log[-1][1]["duration_ms"] >= 0
+
+
+@pytest.mark.parametrize(
+    ("body", "error_code"), [({}, "HTTP422"), ({"message": "Hi", "role": "manager"}, "HTTP403")]
+)
+def test_rejected_request_has_one_final_log_event(make_client, log, body, error_code):
+    make_client().post("/chat", json=body)
+
+    assert [name for name, _ in log] == ["chat_rejected"]
+    assert log[0][1]["error_code"] == error_code
 
 
 def test_error_event_has_no_internal_details(make_client):

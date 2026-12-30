@@ -1,7 +1,11 @@
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+from botocore.exceptions import ClientError
+
 from assistant.history.dynamodb import DynamoSessionStore
+from assistant.providers.base import ProviderError
 
 
 class StubTable:
@@ -42,3 +46,14 @@ def test_expired_turns_are_not_returned():
     table.items[0]["expires_at"] -= 2 * 86400
 
     assert sessions.history(uuid4()) == []
+
+
+def test_error_keeps_only_the_code():
+    class ForbiddenTable:
+        def query(self, **request):
+            raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "secret"}}, "Query")
+
+    with pytest.raises(ProviderError) as caught:
+        DynamoSessionStore(ForbiddenTable(), max_turns=2, ttl_days=1).history(uuid4())
+
+    assert str(caught.value) == "AccessDeniedException"

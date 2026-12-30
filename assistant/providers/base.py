@@ -53,7 +53,7 @@ class Embedding:
 
 
 class ProviderError(Exception):
-    """A model call failed. The code is safe for logs."""
+    """A call to a model or to another cloud service failed. The code is safe for logs."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)

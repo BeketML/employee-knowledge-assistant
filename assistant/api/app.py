@@ -1,10 +1,14 @@
 """HTTP API: POST /chat streams server-sent events, GET / serves the chat page."""
 
+import logging
 import secrets
 from pathlib import Path
 from typing import Annotated
+from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -16,7 +20,14 @@ from assistant.core.logs import configure_logging
 from assistant.core.pricing import load_prices
 from assistant.factory import build_agent, build_sessions
 
+logger = logging.getLogger(__name__)
 PAGE = Path(__file__).parent / "static" / "index.html"
+
+
+def log_rejection(status: int) -> None:
+    """The final event of a request that never reached the agent. Its role was not accepted, so it is null."""
+    fields = {"request_id": uuid4().hex, "role": None, "duration_ms": 0, "error_code": f"HTTP{status}"}
+    logger.warning("chat_rejected", extra={"fields": fields})
 
 
 def create_app(settings: Settings | None = None, agent: Agent | None = None) -> FastAPI:
@@ -32,6 +43,17 @@ def create_app(settings: Settings | None = None, agent: Agent | None = None) -> 
         given = credentials.credentials if credentials else ""
         if api_token and not secrets.compare_digest(given.encode(), api_token.encode()):
             raise HTTPException(401, "Invalid or missing token", {"WWW-Authenticate": "Bearer"})
+
+    @app.exception_handler(HTTPException)
+    async def log_rejected(request: Request, error: HTTPException) -> Response:
+        if request.method == "POST":
+            log_rejection(error.status_code)
+        return await http_exception_handler(request, error)
+
+    @app.exception_handler(RequestValidationError)
+    async def log_invalid(request: Request, error: RequestValidationError) -> Response:
+        log_rejection(422)
+        return await request_validation_exception_handler(request, error)
 
     # The endpoints are plain functions, because boto3 and sqlite3 block. FastAPI runs them in threads.
     @app.post("/chat", dependencies=[Depends(check_token)])
