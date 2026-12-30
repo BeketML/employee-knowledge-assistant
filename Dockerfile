@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY assistant/ assistant/
 COPY evaluation/ evaluation/
 COPY handbook/ handbook/
+COPY scripts/ scripts/
 COPY prices.toml .
 
 RUN useradd --create-home app && mkdir data && chown app data
