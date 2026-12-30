@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     knowledge_base_id: str = ""
     knowledge_base_documents_uri: str = ""  # s3://bucket/handbook, with one folder for each language
     rerank_model_arn: str = ""
+    source_link_ttl_seconds: int = Field(0, ge=0, le=3600)  # 0 = the sources have no links
 
     handbook_dir: Path = Path("handbook")
     index_path: Path = Path("data/index.db")

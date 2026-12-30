@@ -8,12 +8,14 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
+from assistant.agent.citations import Source
 from assistant.agent.loop import Agent, Answer
 from assistant.api.schemas import AnswerUsage, ChatRequest
 from assistant.core.pricing import Price, cost_usd
 from assistant.history.base import SessionStore
 from assistant.providers.base import ProviderError
 from assistant.search.filters import Role
+from assistant.search.source_links import SourceLinks
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +48,17 @@ class Turn:
 
 
 class ChatService:
-    def __init__(self, agent: Agent, sessions: SessionStore, prices: dict[str, Price]) -> None:
+    def __init__(
+        self,
+        agent: Agent,
+        sessions: SessionStore,
+        prices: dict[str, Price],
+        source_links: SourceLinks | None = None,
+    ) -> None:
         self._agent = agent
         self._sessions = sessions
         self._prices = prices
+        self._source_links = source_links
 
     def stream(self, request: ChatRequest) -> Iterator[str]:
         """Yield the events. The turn is saved only after a complete answer.
@@ -88,9 +97,15 @@ class ChatService:
             **asdict(usage),
         )
         logger.info("chat_answered", extra=extra)
-        yield sse("sources", {"sources": [asdict(source) for source in answer.sources]})
+        yield sse("sources", {"sources": [self._source_data(source) for source in answer.sources]})
         yield sse("usage", asdict(usage))
         yield sse("done", {"session_id": str(turn.session_id), "request_id": turn.request_id})
+
+    def _source_data(self, source: Source) -> dict[str, Any]:
+        """The link is only in the event. It gives access to the file, so it is not saved or logged."""
+        data = asdict(source)
+        url = self._source_links.url(source.path) if self._source_links else None
+        return {**data, "url": url} if url else data
 
     def _usage(self, answer: Answer) -> AnswerUsage:
         cost = cost_usd(

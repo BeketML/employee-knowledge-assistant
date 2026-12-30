@@ -13,6 +13,7 @@ from assistant.providers.fake import FakeChatModel, FakeEmbedder
 from assistant.search.base import Searcher
 from assistant.search.knowledge_base import KnowledgeBaseRetriever
 from assistant.search.local import Retriever
+from assistant.search.source_links import SourceLinks
 from assistant.search.vector_store import VectorStore
 
 
@@ -48,3 +49,9 @@ def build_sessions(settings: Settings) -> SessionStore:
         table = boto3.resource("dynamodb", region_name=settings.aws_region).Table(settings.history_table)
         return DynamoSessionStore(table, settings.max_history_turns, settings.history_ttl_days)
     return MemorySessionStore(settings.max_history_turns, settings.max_sessions)
+
+
+def build_source_links(settings: Settings) -> SourceLinks | None:
+    if settings.knowledge_base_id and settings.source_link_ttl_seconds:
+        return SourceLinks(create_client("s3", settings.aws_region), settings.source_link_ttl_seconds)
+    return None

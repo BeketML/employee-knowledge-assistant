@@ -18,7 +18,7 @@ from assistant.api.schemas import ChatRequest
 from assistant.core.config import Settings
 from assistant.core.logs import configure_logging
 from assistant.core.pricing import load_prices
-from assistant.factory import build_agent, build_sessions
+from assistant.factory import build_agent, build_sessions, build_source_links
 
 logger = logging.getLogger(__name__)
 PAGE = Path(__file__).parent / "static" / "index.html"
@@ -34,7 +34,9 @@ def create_app(settings: Settings | None = None, agent: Agent | None = None) -> 
     configure_logging()
     settings = settings or Settings()
     agent = agent or build_agent(settings)
-    service = ChatService(agent, build_sessions(settings), load_prices(settings.prices_path))
+    service = ChatService(
+        agent, build_sessions(settings), load_prices(settings.prices_path), build_source_links(settings)
+    )
     api_token = settings.api_token.get_secret_value() if settings.api_token else ""
     bearer = HTTPBearer(auto_error=False)
     app = FastAPI(title="Employee Knowledge Assistant")

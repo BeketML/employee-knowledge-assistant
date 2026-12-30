@@ -54,7 +54,14 @@ function show(event, data, bubble, answer) {
     const list = add(bubble, "ul", "");
     for (const s of data.sources) {
       const name = [s.title, s.section].filter(Boolean).join(": ");  // a knowledge base has no sections
-      add(list, "li", `[${s.number}] ${name} (${s.path})`);
+      const item = add(list, "li", `[${s.number}] ${name} (${s.path})`);
+      if (s.url?.startsWith("https://")) {
+        item.append(" ");
+        const link = add(item, "a", "Open");
+        link.href = s.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
     }
   }
   if (event === "usage") {

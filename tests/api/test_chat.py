@@ -25,11 +25,12 @@ class RecordingSessions:
 
 @pytest.fixture
 def make_service(store):
-    def make(*steps):
+    def make(*steps, source_links=None):
         retriever = Retriever(store, MapEmbedder({"dogs": [1, 0, 0]}), top_k=3, min_score=0.5)
         sessions = RecordingSessions()
         prices = {"scripted": Price(1.0, 2.0), "map": Price(0.0)}
-        return ChatService(Agent(ScriptedModel(*steps), retriever, 2), sessions, prices), sessions
+        agent = Agent(ScriptedModel(*steps), retriever, max_searches=2)
+        return ChatService(agent, sessions, prices, source_links), sessions
 
     return make
 
@@ -52,6 +53,20 @@ def test_saved_turn_has_the_details(make_service):
         "role": "manager",
         "model": "scripted",
     }
+
+
+def test_link_is_sent_but_not_saved(make_service):
+    class StubLinks:
+        def url(self, path):
+            return f"https://signed.example/{path}"
+
+    call = ToolCall("c1", "search_documents", {"query": "dogs"})
+    service, sessions = make_service([call], ["On Friday [1]."], source_links=StubLinks())
+
+    events = "".join(service.stream(ChatRequest(message="When?")))
+
+    assert '"url": "https://signed.example/en/pets.md"' in events
+    assert "signed.example" not in str(sessions.turns)
 
 
 def test_closed_connection_is_logged_and_not_saved(make_service, monkeypatch):

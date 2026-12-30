@@ -24,7 +24,14 @@ OUTPUT_LIMIT_REASONS = ("max_tokens", "model_context_window_exceeded")
 
 
 def create_client(service: str, region: str) -> Any:  # noqa: ANN401 (boto3 clients have no static type)
-    config = Config(connect_timeout=5, read_timeout=60, retries={"mode": "standard", "max_attempts": 3})
+    config = Config(
+        connect_timeout=5,
+        read_timeout=60,
+        retries={"mode": "standard", "max_attempts": 3},
+        # Only for S3: a signed link must have the regional address of the bucket.
+        signature_version="s3v4" if service == "s3" else None,
+        s3={"addressing_style": "virtual"},
+    )
     return boto3.client(service, region_name=region, config=config)
 
 
