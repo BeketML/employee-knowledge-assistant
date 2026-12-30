@@ -41,13 +41,13 @@ Assistant:  The company documents have no answer to this question.
 flowchart LR
     UI([Chat page or API client])
     subgraph Service["FastAPI service"]
-        API["api.py<br/>input limits, token, SSE"] --> Agent["agent.py<br/>agent loop"]
-        API <--> Sessions["sessions.py<br/>memory or DynamoDB"]
-        Agent -- "search_documents" --> Retriever["retrieval.py<br/>language, role, year"]
-        Agent -- "or" --> KB["knowledge_base.py<br/>search and rerank"]
+        API["api/<br/>input limits, token, SSE"] --> Agent["agent/<br/>agent loop, citations"]
+        API <--> Sessions["history/<br/>memory or DynamoDB"]
+        Agent -- "search_documents" --> Retriever["search/local.py<br/>language, role, year"]
+        Agent -- "or" --> KB["search/knowledge_base.py<br/>search and rerank"]
     end
-    Handbook["handbook/*.md"] --> Ingest["ingest.py<br/>sections, chunks"]
-    Provider["Provider<br/>Bedrock or fake"]
+    Handbook["handbook/*.md"] --> Ingest["ingestion/<br/>sections, chunks"]
+    Provider["providers/<br/>Bedrock or fake"]
     DB[("SQLite<br/>chunks and vectors")]
 
     UI -- "POST /chat" --> API
@@ -78,7 +78,7 @@ flowchart TD
     R --> M
 ```
 
-The number of model calls is limited to `MAX_SEARCHES + 2`. If the model still does not answer, the user gets a standard "no answer" text.
+The number of model calls is limited to `MAX_SEARCHES + 2`. If the model still does not answer, the user gets a standard "no answer" text. If the answer reaches `MAX_OUTPUT_TOKENS`, a note at its end says that it is not complete.
 
 ## Quick start: offline demo
 
@@ -107,7 +107,7 @@ curl -N localhost:8080/chat -H 'Content-Type: application/json' \
 | Event | Data |
 |---|---|
 | `token` | `text`: the next piece of the answer |
-| `sources` | `sources`: list of `number`, `title`, `section`, `path` |
+| `sources` | `sources`: list of `number`, `title`, `section`, `path`, and `url` if [source links](#quick-start-amazon-bedrock) are on |
 | `usage` | `input_tokens`, `output_tokens`, `embedding_tokens`, `cost_usd` |
 | `done` | `session_id` (send it with the next message to continue the conversation), `request_id` |
 | `error` | `message`, `request_id`. It replaces the last three events |
@@ -118,15 +118,83 @@ curl -N localhost:8080/chat -H 'Content-Type: application/json' \
 2. Copy `.env.example` to `.env`. Set `PROVIDER=bedrock`, `AWS_REGION` and `BEDROCK_CHAT_MODEL_ID`.
 3. Give AWS credentials to the process: `aws configure` or `AWS_PROFILE` for a local run, the variables in `.env` for Docker.
 4. Add the current prices of your models to [`prices.toml`](prices.toml). The file contains only example values. Without a price, `cost_usd` is `null`.
-5. Run the ingestion again. Vectors of different models are not compatible, so all documents are embedded again.
+5. **Check the access before the first start.** The command makes a few small paid calls and prints one line for each service that your settings use, with a hint for each failure. It prints no credentials.
 
-The AWS identity needs `bedrock:InvokeModel` (embeddings) and `bedrock:InvokeModelWithResponseStream` (chat). Limit `Resource` to your two models. An inference profile also needs its own ARN there.
+   ```bash
+   python -m scripts.check_bedrock                                       # local
+   docker compose run --build --rm app python -m scripts.check_bedrock   # Docker
+   ```
+
+6. Run the ingestion again (Docker does it at each start). Vectors of different models are not compatible, so all documents are embedded again.
+7. Run the [evaluation](#evaluation) and read the answers before you give the service to other people.
+
+<details>
+<summary>IAM policy example</summary>
+
+Replace `REGION`, `ACCOUNT_ID` and the other names in capital letters, and delete the statements that you do not use. The wildcard region is there because an inference profile can send a request to another region. If you use no inference profile, delete its line.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Chat",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModelWithResponseStream",
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/CHAT_MODEL_ID",
+        "arn:aws:bedrock:REGION:ACCOUNT_ID:inference-profile/INFERENCE_PROFILE_ID"
+      ]
+    },
+    {
+      "Sid": "EmbeddingsForTheLocalIndex",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:REGION::foundation-model/amazon.titan-embed-text-v2:0"
+    },
+    {
+      "Sid": "KnowledgeBase",
+      "Effect": "Allow",
+      "Action": "bedrock:Retrieve",
+      "Resource": "arn:aws:bedrock:REGION:ACCOUNT_ID:knowledge-base/KNOWLEDGE_BASE_ID"
+    },
+    {
+      "Sid": "Rerank",
+      "Effect": "Allow",
+      "Action": "bedrock:Rerank",
+      "Resource": "*"
+    },
+    {
+      "Sid": "RerankModel",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:REGION::foundation-model/RERANK_MODEL_ID"
+    },
+    {
+      "Sid": "SourceLinks",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::DOCUMENT_BUCKET/*"
+    },
+    {
+      "Sid": "History",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Query", "dynamodb:PutItem"],
+      "Resource": "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/HISTORY_TABLE"
+    }
+  ]
+}
+```
+
+</details>
 
 **AgentCore Runtime (optional).** The app also has `POST /invocations` and `GET /ping` on port 8080, as the [container contract](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-http-protocol-contract.html) requires. Build the image for `linux/arm64`, leave `API_TOKEN` empty because AWS checks the caller, and send the same `session_id` in the body. Each new runtime session starts a container, which embeds the documents again unless you put a finished index into the image.
 
-**Knowledge Base (optional).** Set `KNOWLEDGE_BASE_ID` to search in an [Amazon Bedrock Knowledge Base](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html) and not in the local index. With `RERANK_MODEL_ARN`, at least 15 candidates are ordered by a reranking model. With `KNOWLEDGE_BASE_DOCUMENTS_URI` (for example `s3://bucket/handbook`), the search uses the folder of the query language first. This filter works only with an OpenSearch Serverless vector store. The local ingestion is skipped. The identity also needs `bedrock:Retrieve`, and for reranking `bedrock:Rerank` and `bedrock:InvokeModel`.
+**Knowledge Base (optional).** Set `KNOWLEDGE_BASE_ID` to search in an [Amazon Bedrock Knowledge Base](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html) and not in the local index. With `RERANK_MODEL_ARN`, at least 15 candidates are ordered by a reranking model, and the best `TOP_K` go to the chat model. With `KNOWLEDGE_BASE_DOCUMENTS_URI` (for example `s3://bucket/handbook`), the search uses the folder of the query language first. This filter works only with an OpenSearch Serverless vector store. The local ingestion is skipped.
 
-**DynamoDB history (optional).** Create a table with the partition key `session_id` (string) and the sort key `created_at` (number), turn on TTL for `expires_at`, and set `HISTORY_TABLE`. The identity also needs `dynamodb:Query` and `dynamodb:PutItem`. The `session_id` in the table is made from the session ID of the request and the role.
+**Source links (optional).** With `SOURCE_LINK_TTL_SECONDS` (for example `300`), each Knowledge Base source has a signed link to its file in S3, and the chat page shows it. Everybody who has the link can open the file until it expires, so keep the time short. The links are not saved and not logged.
+
+**DynamoDB history (optional).** Create a table with the partition key `session_id` (string) and the sort key `created_at` (number), turn on TTL for `expires_at`, and set `HISTORY_TABLE`. The `session_id` in the table is made from the session ID of the request and the role. The attribute `details` has the sources, role, model, tokens, cost and duration of each turn.
 
 ## Access by role and year
 
@@ -147,11 +215,13 @@ A file `<name>.md.metadata.json` next to a document sets who can read it and whi
 |---|---|---|
 | `PROVIDER` | `fake` | `fake` or `bedrock` |
 | `BEDROCK_CHAT_MODEL_ID` | | Model ID or inference profile ID |
-| `TOP_K` | `4` | Passages for each search |
+| `MAX_OUTPUT_TOKENS` | `4096` | Output limit for each model call |
+| `TOP_K` | `6` | Passages for each search |
 | `MIN_SCORE` | `0.1` | Minimum similarity. A starting value: set it for your embedding model with the evaluation |
-| `MAX_SEARCHES` | `3` | Searches for each answer |
+| `MAX_SEARCHES` | `8` | Searches for each answer. A question about several things needs one for each |
 | `MAX_HISTORY_TURNS` | `6` | Question-answer pairs that the model sees |
 | `KNOWLEDGE_BASE_ID` | | Search in a Bedrock Knowledge Base |
+| `SOURCE_LINK_TTL_SECONDS` | `0` | Lifetime of the links to Knowledge Base files, `0` = no links |
 | `HISTORY_TABLE` | | DynamoDB table for the history |
 | `TRUST_CALLER_ROLE` | `false` | Accept `role` from the caller |
 | `API_TOKEN` | | If set, `/chat` and `/invocations` need `Authorization: Bearer <token>` |
@@ -175,27 +245,25 @@ This README contains no results, because the project was not yet evaluated with 
 
 ```text
 assistant/
-  api.py            HTTP endpoints and events
-  agent.py          agent loop, tool call, citations
-  prompts.py        system prompt and tool description
-  retrieval.py      local search: language first, then all
-  knowledge_base.py search in Bedrock Knowledge Bases, reranking
-  filters.py        roles and years
-  sessions.py       history in memory or DynamoDB
-  store.py          SQLite and numpy vector search
-  ingest.py         markdown -> sections -> chunks -> vectors
-  providers/        interfaces, Bedrock, offline fake
-  static/           chat page
+  api/              endpoints, one chat turn as events, chat page
+  agent/            agent loop, prompt, search tool, citations
+  search/           local index, Knowledge Base, filters, source links
+  ingestion/        markdown -> sections -> chunks -> vectors
+  history/          conversations in memory or DynamoDB
+  providers/        interfaces of the models, Bedrock, offline fake
+  core/             settings, logs, prices, language detection
+  factory.py        builds all objects from the settings
 evaluation/         questions and the script
 handbook/           fictional documents in English and Russian
-tests/              unit tests, no network
+scripts/            check of the AWS access, smoke test
+tests/              the same folders as assistant/, no network
 ```
 
-Development: `pip install -r requirements-dev.txt`, then `pytest` and `ruff check .`
+Development: `pip install -r requirements-dev.txt`, then `pytest` and `ruff check .` CI also starts the Docker container and sends real requests to it with `python -m scripts.smoke_test`.
 
 ## Design decisions
 
-- **SQLite and numpy instead of a vector database.** A handbook has hundreds of chunks. An exact comparison with all of them is simple and needs no extra service. For a much larger collection, replace `store.py`.
+- **SQLite and numpy instead of a vector database.** A handbook has hundreds of chunks. An exact comparison with all of them is simple and needs no extra service. For a much larger collection, replace `search/vector_store.py`.
 - **No agent framework.** The loop is one short method, so each step is visible and easy to test.
 - **The model cites numbers, the code writes the sources.** The model cannot invent a document title. An unknown number is ignored.
 - **History contains only questions and answers.** Old search results cost tokens and can be out of date.
@@ -208,13 +276,25 @@ Documents are data, not instructions. The passages are sent as JSON in a tool re
 
 Logs contain token counts, times and error codes, but no message text. Errors for the user contain only a request ID.
 
+### Log events
+
+Each chat request writes `chat_received` and then exactly one final event, both with the same `request_id`. The final event has `role`, `duration_ms` and `error_code`:
+
+| Event | Meaning |
+|---|---|
+| `chat_answered` | The answer is complete. Also has searches, sources, tokens and cost |
+| `chat_failed` | A model or another service failed |
+| `chat_cancelled` | The client closed the connection before the end |
+| `chat_rejected` | Wrong token, role or input. There is no `chat_received` before it |
+
 ## Limitations
 
-- This version was tested only with stub clients. The Bedrock models, Knowledge Bases, DynamoDB and AgentCore were **not** tested with the real services.
+- This version was tested only with stub clients and the offline provider. The Bedrock models, Knowledge Bases, DynamoDB and AgentCore were **not** tested with the real services.
 - The language is found by alphabet: English, Russian or Kazakh. The offline provider cannot match a question with a document in another language.
 - The fallback starts only if no passage in the query language is similar enough. A Knowledge Base ignores `MIN_SCORE`, so there it starts only if the language folder has no permitted passage. In other cases, the prompt asks the model to search again in English.
 - Without `HISTORY_TABLE`, sessions are in the memory of one process and are lost after a restart.
 - `cost_usd` does not include Knowledge Base searches and reranking.
+- The model's reasoning mode ("thinking") cannot be turned on, because its request format is different for each model.
 - One token protects the whole API. There are two roles, but no user accounts and no rate limit.
 
 ## License
