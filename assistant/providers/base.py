@@ -39,6 +39,13 @@ class Usage:
     output_tokens: int
 
 
+class OutputLimitReached:
+    """The model stopped at the output limit, so its text is not complete."""
+
+
+StreamItem = str | ToolCall | Usage | OutputLimitReached
+
+
 @dataclass(frozen=True)
 class Embedding:
     vector: list[float]  # unit length, so the dot product is the cosine similarity
@@ -56,10 +63,8 @@ class ProviderError(Exception):
 class ChatModel(Protocol):
     model_id: str
 
-    def stream(
-        self, system: str, messages: list[Message], tools: list[Tool]
-    ) -> Iterator[str | ToolCall | Usage]:
-        """Yield pieces of text, complete tool calls and the token usage."""
+    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator[StreamItem]:
+        """Yield pieces of text, complete tool calls, the token usage and a sign that the text was cut."""
         ...
 
 

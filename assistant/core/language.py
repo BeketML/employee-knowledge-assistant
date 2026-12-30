@@ -7,6 +7,11 @@ NO_ANSWER = {
     "ru": "Я не нашёл ответа в документах компании.",
     "kk": "Компания құжаттарынан жауап таба алмадым.",
 }
+INCOMPLETE_ANSWER = {
+    "en": "(The answer is not complete, because it reached the length limit. Ask me to continue.)",
+    "ru": "(Ответ неполный: достигнут предел длины. Попросите меня продолжить.)",
+    "kk": "(Жауап толық емес: ұзындық шегіне жетті. Жалғастыруымды сұраңыз.)",
+}
 
 
 def detect_language(text: str) -> str:

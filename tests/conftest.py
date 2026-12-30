@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
+from assistant.providers.base import Embedding, Message, StreamItem, Tool
 from assistant.search.filters import DocumentMetadata
 from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 
@@ -12,11 +12,11 @@ class ScriptedModel:
 
     model_id = "scripted"
 
-    def __init__(self, *steps: list[str | ToolCall | Usage]) -> None:
+    def __init__(self, *steps: list[StreamItem]) -> None:
         self.steps = list(steps)
         self.requests: list[list[Message]] = []
 
-    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator:
+    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator[StreamItem]:
         self.requests.append(list(messages))
         yield from self.steps.pop(0)
 

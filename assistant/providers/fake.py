@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from zlib import crc32
 
 from assistant.core.language import NO_ANSWER, detect_language
-from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
+from assistant.providers.base import Embedding, Message, StreamItem, Tool, ToolCall, Usage
 
 DIMENSIONS = 4096
 STOP_WORDS = set(
@@ -43,9 +43,7 @@ class FakeChatModel:
 
     model_id = "fake-chat"
 
-    def stream(
-        self, system: str, messages: list[Message], tools: list[Tool]
-    ) -> Iterator[str | ToolCall | Usage]:
+    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator[StreamItem]:
         question = next(message.text for message in reversed(messages) if message.text)
         output = self._respond(question, messages[-1], tools)
         if isinstance(output, ToolCall):

@@ -8,8 +8,8 @@ from datetime import date
 from assistant.agent.citations import Source, cited_sources, number_passage
 from assistant.agent.prompts import SYSTEM_PROMPT
 from assistant.agent.tools import SEARCH_TOOL, build_filters
-from assistant.core.language import NO_ANSWER, detect_language
-from assistant.providers.base import ChatModel, Message, ToolCall, ToolResult, Usage
+from assistant.core.language import INCOMPLETE_ANSWER, NO_ANSWER, detect_language
+from assistant.providers.base import ChatModel, Message, OutputLimitReached, ToolCall, ToolResult, Usage
 from assistant.search.base import Passage, Searcher
 from assistant.search.filters import Role
 
@@ -44,6 +44,7 @@ class Agent:
         # One extra step tells the model about the limit, and one more lets it answer.
         for _ in range(self._max_searches + 2):
             text = ""
+            is_cut = False
             calls: list[ToolCall] = []
             for item in self.model.stream(system, messages, [SEARCH_TOOL]):
                 if isinstance(item, ToolCall):
@@ -51,6 +52,8 @@ class Agent:
                 elif isinstance(item, Usage):
                     answer.input_tokens += item.input_tokens
                     answer.output_tokens += item.output_tokens
+                elif isinstance(item, OutputLimitReached):
+                    is_cut = True
                 else:
                     piece = "\n\n" + item if answer.text and not text else item
                     text += item
@@ -62,8 +65,13 @@ class Agent:
             messages.append(Message("assistant", text, tool_calls=tuple(calls)))
             messages.append(Message("user", tool_results=results))
 
-        if calls or not text.strip():  # the model still wants to search, or it wrote nothing
-            piece = ("\n\n" if answer.text else "") + NO_ANSWER[detect_language(question)]
+        ending = None
+        if is_cut and not calls:
+            ending = INCOMPLETE_ANSWER
+        elif calls or not text.strip():  # the model still wants to search, or it wrote nothing
+            ending = NO_ANSWER
+        if ending:
+            piece = ("\n\n" if answer.text else "") + ending[detect_language(question)]
             answer.text += piece
             yield piece
         answer.sources = cited_sources(answer.text, passages)

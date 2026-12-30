@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     aws_region: str = "us-east-1"
     bedrock_chat_model_id: str = ""
     bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
-    max_output_tokens: int = Field(1024, ge=1)
+    max_output_tokens: int = Field(4096, ge=1)
 
     # If set, the search uses this knowledge base and not the local index.
     knowledge_base_id: str = ""
@@ -28,9 +28,9 @@ class Settings(BaseSettings):
     prices_path: Path = Path("prices.toml")
     max_chunk_chars: int = Field(1200, ge=100)
 
-    top_k: int = Field(4, ge=1, le=20)
+    top_k: int = Field(6, ge=1, le=20)
     min_score: float = Field(0.1, ge=0, le=1)
-    max_searches: int = Field(3, ge=1, le=10)
+    max_searches: int = Field(8, ge=1, le=20)  # a question about several things needs one for each
     max_history_turns: int = Field(6, ge=0)
     max_sessions: int = Field(1000, ge=1)
     history_table: str = ""  # DynamoDB table. Without it, the history is in memory

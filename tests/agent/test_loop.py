@@ -1,8 +1,8 @@
 import json
 
 from assistant.agent.loop import Agent, Answer
-from assistant.core.language import NO_ANSWER
-from assistant.providers.base import Message, ToolCall, Usage
+from assistant.core.language import INCOMPLETE_ANSWER, NO_ANSWER
+from assistant.providers.base import Message, OutputLimitReached, ToolCall, Usage
 from assistant.search.local import Retriever
 from tests.conftest import MapEmbedder, ScriptedModel
 
@@ -114,6 +114,21 @@ def test_call_without_query_and_unknown_tool(store):
 
 def test_empty_answer_is_replaced_in_the_language_of_the_question(store):
     assert run(store, ScriptedModel([Usage(1, 0)]), "Когда обед?").text == NO_ANSWER["ru"]
+
+
+def test_cut_answer_is_marked_and_keeps_its_sources(store):
+    model = ScriptedModel([search_call("dogs")], ["On Friday [1], but", OutputLimitReached()])
+
+    answer = run(store, model)
+
+    assert answer.text == f"On Friday [1], but\n\n{INCOMPLETE_ANSWER['en']}"
+    assert [source.path for source in answer.sources] == ["en/pets.md"]
+
+
+def test_cut_before_a_search_does_not_mark_the_final_answer(store):
+    model = ScriptedModel([search_call("dogs"), OutputLimitReached()], ["Yes [1]."])
+
+    assert run(store, model).text == "Yes [1]."
 
 
 def test_the_model_cannot_choose_the_role(restricted_store):

@@ -9,7 +9,18 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from assistant.providers.base import Embedding, Message, ProviderError, Tool, ToolCall, Usage
+from assistant.providers.base import (
+    Embedding,
+    Message,
+    OutputLimitReached,
+    ProviderError,
+    StreamItem,
+    Tool,
+    ToolCall,
+    Usage,
+)
+
+OUTPUT_LIMIT_REASONS = ("max_tokens", "model_context_window_exceeded")
 
 
 def create_client(service: str, region: str) -> Any:  # noqa: ANN401 (boto3 clients have no static type)
@@ -67,9 +78,7 @@ class BedrockChatModel:
         self._client = client
         self._max_output_tokens = max_output_tokens
 
-    def stream(
-        self, system: str, messages: list[Message], tools: list[Tool]
-    ) -> Iterator[str | ToolCall | Usage]:
+    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator[StreamItem]:
         with provider_errors():
             response = self._client.converse_stream(
                 modelId=self.model_id,
@@ -80,7 +89,7 @@ class BedrockChatModel:
             )
             yield from self._read(response["stream"])
 
-    def _read(self, events: Any) -> Iterator[str | ToolCall | Usage]:  # noqa: ANN401
+    def _read(self, events: Any) -> Iterator[StreamItem]:  # noqa: ANN401
         tool_use: dict[str, str] | None = None
         arguments = ""
         for event in events:
@@ -96,6 +105,9 @@ class BedrockChatModel:
             elif "contentBlockStop" in event and tool_use:
                 yield ToolCall(tool_use["toolUseId"], tool_use["name"], parse_arguments(arguments))
                 tool_use = None
+            elif "messageStop" in event:
+                if event["messageStop"]["stopReason"] in OUTPUT_LIMIT_REASONS:
+                    yield OutputLimitReached()
             elif "metadata" in event:
                 usage = event["metadata"]["usage"]
                 yield Usage(usage["inputTokens"], usage["outputTokens"])
