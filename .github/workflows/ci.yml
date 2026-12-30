@@ -26,3 +26,15 @@ jobs:
       - run: pytest
       - name: Offline ingestion and evaluation
         run: python -m assistant.ingestion.run && python -m evaluation.run
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the offline service
+        run: docker compose up --build --detach --wait --wait-timeout 120
+      - name: Send real requests
+        run: python3 -m scripts.smoke_test http://localhost:8080
+      - name: Show the logs
+        if: always()
+        run: docker compose logs --no-color
