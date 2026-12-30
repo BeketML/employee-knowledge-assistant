@@ -9,10 +9,10 @@ from pathlib import Path
 from assistant.core.config import Settings
 from assistant.core.logs import configure_logging
 from assistant.factory import build_providers
-from assistant.ingestion.chunking import parse_markdown, split_text
+from assistant.ingestion.chunking import Document, parse_markdown, split_text
 from assistant.providers.base import Embedder
 from assistant.search.filters import PUBLIC, DocumentMetadata
-from assistant.search.vector_store import NewChunk, VectorStore
+from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 
 logger = logging.getLogger("assistant.ingestion.run")  # __name__ is "__main__" with python -m
 
@@ -35,6 +35,15 @@ def read_metadata(file: Path) -> DocumentMetadata:
     return metadata
 
 
+def embed_document(document: Document, embedder: Embedder, max_chars: int) -> list[NewChunk]:
+    return [
+        # The title and the heading are part of the vector, because the text often does not repeat them.
+        NewChunk(section.heading, text, embedder.embed(f"{document.title}\n{section.heading}\n{text}").vector)
+        for section in document.sections
+        for text in split_text(section.text, max_chars)
+    ]
+
+
 def ingest(handbook: Path, store: VectorStore, embedder: Embedder, max_chars: int) -> IngestReport:
     """Bring the store to the state of the folder. A second run changes nothing."""
     files = {file.relative_to(handbook).as_posix(): file for file in sorted(handbook.glob("*/*.md"))}
@@ -52,17 +61,16 @@ def ingest(handbook: Path, store: VectorStore, embedder: Embedder, max_chars: in
             report.unchanged += 1
             continue
         document = parse_markdown(markdown)
-        chunks = [
-            # The title and the heading are part of the vector, because the text often does not repeat them.
-            NewChunk(
-                section.heading, text, embedder.embed(f"{document.title}\n{section.heading}\n{text}").vector
-            )
-            for section in document.sections
-            for text in split_text(section.text, max_chars)
-        ]
-        language = path.split("/")[0]
         store.replace_document(
-            path, document.title, language, embedder.model_id, fingerprint, chunks, metadata
+            IndexedDocument(
+                path=path,
+                title=document.title,
+                language=path.split("/")[0],
+                embedding_model=embedder.model_id,
+                fingerprint=fingerprint,
+                chunks=embed_document(document, embedder, max_chars),
+                metadata=metadata,
+            )
         )
         report.updated += 1
 

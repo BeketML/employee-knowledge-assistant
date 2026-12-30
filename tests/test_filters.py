@@ -8,7 +8,7 @@ from assistant.ingestion.run import read_metadata
 from assistant.providers.base import ToolCall
 from assistant.search.filters import DocumentMetadata, Filters
 from assistant.search.local import Retriever
-from assistant.search.vector_store import NewChunk, VectorStore
+from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 from tests.conftest import MapEmbedder, ScriptedModel
 
 VECTOR = [1, 0, 0]
@@ -23,7 +23,8 @@ def store(tmp_path):
         "2024": DocumentMetadata("employee", 2024, 2024),
         "2025-2026": DocumentMetadata("employee", 2025, 2026),
     }.items():
-        store.replace_document(name, name, "en", "map", "1", [NewChunk("S", name, VECTOR)], metadata)
+        chunks = [NewChunk("S", name, VECTOR)]
+        store.replace_document(IndexedDocument(name, name, "en", "map", "1", chunks, metadata))
     return store
 
 

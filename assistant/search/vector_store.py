@@ -39,6 +39,17 @@ class NewChunk:
     vector: list[float]
 
 
+@dataclass(frozen=True)
+class IndexedDocument:
+    path: str
+    title: str
+    language: str
+    embedding_model: str
+    fingerprint: str  # changes when the document must be embedded again
+    chunks: list[NewChunk]
+    metadata: DocumentMetadata = PUBLIC
+
+
 class VectorStore:
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -69,27 +80,19 @@ class VectorStore:
             ).fetchone()
         return row[0]
 
-    def replace_document(
-        self,
-        path: str,
-        title: str,
-        language: str,
-        embedding_model: str,
-        fingerprint: str,
-        chunks: list[NewChunk],
-        metadata: DocumentMetadata = PUBLIC,
-    ) -> None:
+    def replace_document(self, document: IndexedDocument) -> None:
+        metadata = document.metadata
         with self._connect() as connection:
-            connection.execute("DELETE FROM documents WHERE path = ?", (path,))
+            connection.execute("DELETE FROM documents WHERE path = ?", (document.path,))
             connection.execute(
                 "INSERT INTO documents (path, title, language, embedding_model, fingerprint,"
                 " role, year_start, year_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
-                    path,
-                    title,
-                    language,
-                    embedding_model,
-                    fingerprint,
+                    document.path,
+                    document.title,
+                    document.language,
+                    document.embedding_model,
+                    document.fingerprint,
                     metadata.role,
                     metadata.year_start,
                     metadata.year_end,
@@ -98,8 +101,13 @@ class VectorStore:
             connection.executemany(
                 "INSERT INTO chunks (path, section, text, embedding) VALUES (?, ?, ?, ?)",
                 [
-                    (path, chunk.section, chunk.text, np.asarray(chunk.vector, dtype=np.float32).tobytes())
-                    for chunk in chunks
+                    (
+                        document.path,
+                        chunk.section,
+                        chunk.text,
+                        np.asarray(chunk.vector, dtype=np.float32).tobytes(),
+                    )
+                    for chunk in document.chunks
                 ],
             )
 

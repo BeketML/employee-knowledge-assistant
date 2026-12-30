@@ -12,7 +12,7 @@ from assistant.core.logs import JsonFormatter
 from assistant.providers.base import ProviderError
 from assistant.providers.fake import FakeChatModel, FakeEmbedder
 from assistant.search.local import Retriever
-from assistant.search.vector_store import NewChunk, VectorStore
+from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 
 QUESTION = "How many days of paid leave do I get?"
 TEXT = "Employees get 26 days of paid leave."
@@ -31,7 +31,9 @@ def make_client(tmp_path):
     store = VectorStore(tmp_path / "index.db")
     vector = FakeEmbedder().embed(TEXT).vector
     chunks = [NewChunk("Annual leave", TEXT, vector)]
-    store.replace_document("en/leave.md", "Leave Policy", "en", FakeEmbedder.model_id, "1", chunks)
+    store.replace_document(
+        IndexedDocument("en/leave.md", "Leave Policy", "en", FakeEmbedder.model_id, "1", chunks)
+    )
 
     def make(model=None, **settings):
         retriever = Retriever(store, FakeEmbedder(), top_k=4, min_score=0.1)

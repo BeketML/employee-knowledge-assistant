@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import pytest
 
 from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
-from assistant.search.vector_store import NewChunk, VectorStore
+from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 
 
 class ScriptedModel:
@@ -36,10 +36,8 @@ class MapEmbedder:
 def store(tmp_path) -> VectorStore:
     """One English and one Russian document. Their vectors have the directions x and y."""
     store = VectorStore(tmp_path / "index.db")
-    store.replace_document(
-        "en/pets.md", "Pets", "en", "map", "1", [NewChunk("Dogs", "Dogs are welcome on Friday.", [1, 0, 0])]
-    )
-    store.replace_document(
-        "ru/food.md", "Питание", "ru", "map", "1", [NewChunk("Обед", "Обед в 13:00.", [0, 1, 0])]
-    )
+    dogs = NewChunk("Dogs", "Dogs are welcome on Friday.", [1, 0, 0])
+    lunch = NewChunk("Обед", "Обед в 13:00.", [0, 1, 0])
+    store.replace_document(IndexedDocument("en/pets.md", "Pets", "en", "map", "1", [dogs]))
+    store.replace_document(IndexedDocument("ru/food.md", "Питание", "ru", "map", "1", [lunch]))
     return store
