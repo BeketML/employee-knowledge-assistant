@@ -1,0 +1,17 @@
+# US dollars for one million tokens. The key is the exact model ID from your settings.
+# If a model is not in this file, the API returns "cost_usd": null.
+#
+# The project contains no real prices, because they change and depend on the region.
+# Copy the example block, write your model ID, and take the prices from
+# https://aws.amazon.com/bedrock/pricing/
+
+["example-model-id"]        # EXAMPLE VALUES, not a real model or price
+input_per_million = 1.00
+output_per_million = 2.00
+
+["fake-chat"]               # the offline provider is free
+input_per_million = 0.0
+output_per_million = 0.0
+
+["fake-embeddings"]
+input_per_million = 0.0
