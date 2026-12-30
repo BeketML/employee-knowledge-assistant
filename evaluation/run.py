@@ -6,7 +6,7 @@ The script uses the provider from the settings. With Bedrock, it makes paid mode
 import json
 from pathlib import Path
 
-from assistant.config import Settings
+from assistant.core.config import Settings
 from assistant.factory import build_agent
 
 QUESTIONS = Path(__file__).parent / "questions.json"
@@ -17,7 +17,7 @@ def main() -> None:
     agent = build_agent(settings)
     retriever = agent.retriever
     if not retriever.is_ready():
-        raise SystemExit("The index is empty. Run: python -m assistant.ingest")
+        raise SystemExit("The index is empty. Run: python -m assistant.ingestion.run")
 
     questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))
     answerable = [item for item in questions if item["path"]]

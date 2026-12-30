@@ -2,8 +2,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
-from assistant.store import NewChunk, VectorStore
+from assistant.providers.base import Embedding, Message, StreamItem, Tool
+from assistant.search.filters import DocumentMetadata
+from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 
 
 class ScriptedModel:
@@ -11,11 +12,11 @@ class ScriptedModel:
 
     model_id = "scripted"
 
-    def __init__(self, *steps: list[str | ToolCall | Usage]) -> None:
+    def __init__(self, *steps: list[StreamItem]) -> None:
         self.steps = list(steps)
         self.requests: list[list[Message]] = []
 
-    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator:
+    def stream(self, system: str, messages: list[Message], tools: list[Tool]) -> Iterator[StreamItem]:
         self.requests.append(list(messages))
         yield from self.steps.pop(0)
 
@@ -36,10 +37,23 @@ class MapEmbedder:
 def store(tmp_path) -> VectorStore:
     """One English and one Russian document. Their vectors have the directions x and y."""
     store = VectorStore(tmp_path / "index.db")
-    store.replace_document(
-        "en/pets.md", "Pets", "en", "map", "1", [NewChunk("Dogs", "Dogs are welcome on Friday.", [1, 0, 0])]
-    )
-    store.replace_document(
-        "ru/food.md", "Питание", "ru", "map", "1", [NewChunk("Обед", "Обед в 13:00.", [0, 1, 0])]
-    )
+    dogs = NewChunk("Dogs", "Dogs are welcome on Friday.", [1, 0, 0])
+    lunch = NewChunk("Обед", "Обед в 13:00.", [0, 1, 0])
+    store.replace_document(IndexedDocument("en/pets.md", "Pets", "en", "map", "1", [dogs]))
+    store.replace_document(IndexedDocument("ru/food.md", "Питание", "ru", "map", "1", [lunch]))
+    return store
+
+
+@pytest.fixture
+def restricted_store(tmp_path) -> VectorStore:
+    """Documents for different roles and years. All of them have the same vector."""
+    store = VectorStore(tmp_path / "index.db")
+    for name, metadata in {
+        "public": DocumentMetadata(),
+        "secret": DocumentMetadata("manager"),
+        "2024": DocumentMetadata("employee", 2024, 2024),
+        "2025-2026": DocumentMetadata("employee", 2025, 2026),
+    }.items():
+        chunks = [NewChunk("S", name, [1, 0, 0])]
+        store.replace_document(IndexedDocument(name, name, "en", "map", "1", chunks, metadata))
     return store
