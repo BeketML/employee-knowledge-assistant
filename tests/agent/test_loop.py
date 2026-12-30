@@ -114,3 +114,16 @@ def test_call_without_query_and_unknown_tool(store):
 
 def test_empty_answer_is_replaced_in_the_language_of_the_question(store):
     assert run(store, ScriptedModel([Usage(1, 0)]), "Когда обед?").text == NO_ANSWER["ru"]
+
+
+def test_the_model_cannot_choose_the_role(restricted_store):
+    call = ToolCall("c1", "search_documents", {"query": "dogs", "role": "manager"})
+    retriever = Retriever(restricted_store, MapEmbedder({"dogs": [1, 0, 0]}), top_k=10, min_score=0)
+
+    def found(role):
+        model = ScriptedModel([call], ["Done."])
+        list(Agent(model, retriever, max_searches=1).run("dogs", [], role))
+        return model.requests[1][-1].tool_results[0].text
+
+    assert "secret" not in found("employee")
+    assert "secret" in found("manager")

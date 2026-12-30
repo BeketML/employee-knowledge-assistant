@@ -3,6 +3,7 @@ from collections.abc import Iterator
 import pytest
 
 from assistant.providers.base import Embedding, Message, Tool, ToolCall, Usage
+from assistant.search.filters import DocumentMetadata
 from assistant.search.vector_store import IndexedDocument, NewChunk, VectorStore
 
 
@@ -40,4 +41,19 @@ def store(tmp_path) -> VectorStore:
     lunch = NewChunk("Обед", "Обед в 13:00.", [0, 1, 0])
     store.replace_document(IndexedDocument("en/pets.md", "Pets", "en", "map", "1", [dogs]))
     store.replace_document(IndexedDocument("ru/food.md", "Питание", "ru", "map", "1", [lunch]))
+    return store
+
+
+@pytest.fixture
+def restricted_store(tmp_path) -> VectorStore:
+    """Documents for different roles and years. All of them have the same vector."""
+    store = VectorStore(tmp_path / "index.db")
+    for name, metadata in {
+        "public": DocumentMetadata(),
+        "secret": DocumentMetadata("manager"),
+        "2024": DocumentMetadata("employee", 2024, 2024),
+        "2025-2026": DocumentMetadata("employee", 2025, 2026),
+    }.items():
+        chunks = [NewChunk("S", name, [1, 0, 0])]
+        store.replace_document(IndexedDocument(name, name, "en", "map", "1", chunks, metadata))
     return store

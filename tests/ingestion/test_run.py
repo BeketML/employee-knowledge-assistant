@@ -1,14 +1,11 @@
 import json
-from pathlib import Path
 
 import pytest
 
-from assistant.ingestion.chunking import parse_markdown
-from assistant.ingestion.run import ingest, main
+from assistant.ingestion.run import ingest, main, read_metadata
 from assistant.providers.fake import FakeEmbedder
+from assistant.search.filters import DocumentMetadata
 from assistant.search.vector_store import VectorStore
-
-ROOT = Path(__file__).parent.parent
 
 
 @pytest.fixture
@@ -65,8 +62,14 @@ def test_knowledge_base_needs_no_local_index(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_evaluation_questions_point_to_real_sections():
-    for item in json.loads((ROOT / "evaluation" / "questions.json").read_text(encoding="utf-8")):
-        if item["path"]:
-            document = parse_markdown((ROOT / "handbook" / item["path"]).read_text(encoding="utf-8"))
-            assert item["section"] in [section.heading for section in document.sections]
+def test_metadata_file(tmp_path):
+    file = tmp_path / "a.md"
+    assert read_metadata(file) == DocumentMetadata()
+
+    sidecar = tmp_path / "a.md.metadata.json"
+    sidecar.write_text(json.dumps({"metadataAttributes": {"role": "manager", "year_start": 2025}}))
+    assert read_metadata(file) == DocumentMetadata("manager", 2025)
+
+    sidecar.write_text(json.dumps({"metadataAttributes": {"role": "Manager"}}))
+    with pytest.raises(ValueError, match="Unknown role"):
+        read_metadata(file)

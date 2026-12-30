@@ -22,7 +22,7 @@ def test_model_that_was_not_used_needs_no_price():
 
 
 def test_price_file_of_the_project():
-    prices = load_prices(Path(__file__).parent.parent / "prices.toml")
+    prices = load_prices(Path(__file__).parents[2] / "prices.toml")
 
     assert prices["example-model-id"] == Price(1.0, 2.0)
     assert prices["fake-embeddings"] == Price(0.0)

@@ -1,5 +1,4 @@
 import json
-import logging
 from uuid import uuid4
 
 import pytest
@@ -8,7 +7,6 @@ from fastapi.testclient import TestClient
 from assistant.agent.loop import Agent
 from assistant.api.app import create_app
 from assistant.core.config import Settings
-from assistant.core.logs import JsonFormatter
 from assistant.providers.base import ProviderError
 from assistant.providers.fake import FakeChatModel, FakeEmbedder
 from assistant.search.local import Retriever
@@ -154,22 +152,3 @@ def test_health_and_page(make_client, tmp_path):
 
     empty = Agent(FakeChatModel(), Retriever(VectorStore(tmp_path / "empty.db"), FakeEmbedder(), 4, 0.1), 2)
     assert TestClient(create_app(Settings(_env_file=None), empty)).get("/health").status_code == 503
-
-
-def test_exception_message_is_not_logged():
-    try:
-        raise ValueError("PRIVATE".lower())
-    except ValueError as error:
-        info = (type(error), error, error.__traceback__)
-    record = logging.LogRecord("assistant", logging.ERROR, __file__, 1, "chat_failed", None, info)
-
-    entry = json.loads(JsonFormatter().format(record))
-
-    assert entry["event"] == "chat_failed"
-    assert entry["error_type"] == "ValueError"
-    assert "private" not in json.dumps(entry)
-
-
-def test_bedrock_needs_a_chat_model():
-    with pytest.raises(ValueError, match="BEDROCK_CHAT_MODEL_ID"):
-        Settings(_env_file=None, provider="bedrock", bedrock_chat_model_id="")

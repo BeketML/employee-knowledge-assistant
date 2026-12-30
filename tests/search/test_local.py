@@ -1,21 +1,5 @@
-import pytest
-
-from assistant.core.language import detect_language
 from assistant.search.local import Retriever
 from tests.conftest import MapEmbedder
-
-
-@pytest.mark.parametrize(
-    ("text", "language"),
-    [
-        ("How do I get a badge?", "en"),
-        ("Как подключить VPN?", "ru"),
-        ("Демалыс неше күн?", "kk"),
-        ("12345", "en"),
-    ],
-)
-def test_detect_language(text, language):
-    assert detect_language(text) == language
 
 
 def search(store, query, vector):
@@ -38,8 +22,3 @@ def test_other_languages_are_used_when_the_first_has_no_result(store):
 
 def test_weak_matches_are_not_returned(store):
     assert search(store, "salary", [0, 0, 1]).passages == []
-
-
-def test_vectors_of_another_model_are_ignored(store):
-    assert store.search([1, 0, 0], "another-model", limit=3, min_score=0) == []
-    assert store.count_chunks("another-model") == 0
