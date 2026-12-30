@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"   # only this computer; set API_TOKEN before you open it to a network
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - index:/app/data
+      - ./handbook:/app/handbook:ro
+      - ./prices.toml:/app/prices.toml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  index:
